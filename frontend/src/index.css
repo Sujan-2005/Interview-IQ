@@ -1,0 +1,54 @@
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue:wght@400;500;600&family=Montserrat:wght@400;500;600&display=swap');
+@import "tailwindcss";
+
+:root {
+  --agentica-purple: #7353F6;
+  --agentica-graphite: #2C2C2C;
+  --agentica-white: #ffffff;
+  --agentica-lavender: #A88BFF;
+  --agentica-pale-purple: #EBE4FF;
+  --agentica-skyblue: #5CC9F5;
+  --agentica-neutral-dark: #231F20;
+  --agentica-light-gray: #EBEBEB;
+  --agentica-border: rgba(115, 83, 246, 0.18);
+  --agentica-surface: #F7F4FF;
+  --agentica-gradient: linear-gradient(135deg, #7353F6 0%, #00C0FF 100%);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: 'Montserrat', system-ui, sans-serif;
+  background: var(--agentica-surface);
+  color: var(--agentica-neutral-dark);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Bebas Neue', system-ui, sans-serif;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.bg-agentica-primary { background-color: var(--agentica-purple); }
+.text-agentica-primary { color: var(--agentica-purple); }
+.bg-agentica-graphite { background-color: var(--agentica-graphite); }
+.text-agentica-graphite { color: var(--agentica-graphite); }
+.bg-agentica-white { background-color: var(--agentica-white); }
+.text-agentica-white { color: var(--agentica-white); }
+.bg-agentica-surface { background-color: var(--agentica-surface); }
+.bg-agentica-pale-purple { background-color: var(--agentica-pale-purple); }
+.bg-agentica-lavender { background-color: var(--agentica-lavender); }
+.text-agentica-lavender { color: var(--agentica-lavender); }
+.border-agentica { border-color: var(--agentica-border); }
+.btn-agentica { background: var(--agentica-purple); color: var(--agentica-white); }
+.btn-agentica:hover { background: #5c3ee0; }
