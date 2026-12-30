@@ -1,364 +1,364 @@
-import React from 'react'
-import { FaArrowLeft } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
-import { motion } from "motion/react"
-import { buildStyles, CircularProgressbar } from 'react-circular-progressbar';
-import 'react-circular-progressbar/dist/styles.css';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
-import jsPDF from "jspdf"
-import autoTable from "jspdf-autotable"
+import React from "react";
+import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { buildStyles, CircularProgressbar } from "react-circular-progressbar";
+import "react-circular-progressbar/dist/styles.css";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { BsArrowLeft, BsDownload } from "react-icons/bs";
+import AppShell from "./AppShell";
+import { Badge, Button, Card, LoadingState } from "./ui/Primitives";
 
 function Step3Report({ report }) {
+  const navigate = useNavigate();
+  const { userData } = useSelector((state) => state.user);
+
   if (!report) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-500 text-lg">Loading Report...</p>
-      </div>
+      <AppShell title="Interview Report">
+        <LoadingState message="Loading interview report..." />
+      </AppShell>
     );
   }
-  const navigate = useNavigate()
+
   const {
+    role = "Interview",
+    experience = "",
+    mode = "Technical",
+    difficulty = "Intermediate",
+    createdAt,
     finalScore = 0,
-    confidence = 0,
-    communication = 0,
-    correctness = 0,
+    scoreBreakdown = {},
+    summary = {},
     questionWiseScore = [],
   } = report;
 
-  const questionScoreData = questionWiseScore.map((score, index) => ({
-    name: `Q${index + 1}`,
-    score: score.score || 0
-  }))
+  const isHr = ["HR", "Behavioral"].includes(mode);
+  const skills = isHr
+    ? [
+        { label: "Communication", value: scoreBreakdown.communication ?? report.communication ?? 0 },
+        { label: "Behavioral (STAR)", value: scoreBreakdown.behavioral ?? 0 },
+        { label: "Clarity", value: scoreBreakdown.clarity ?? 0 },
+        { label: "Delivery & Structure", value: scoreBreakdown.confidence ?? report.confidence ?? 0 },
+      ]
+    : [
+        { label: "Technical Correctness", value: scoreBreakdown.technicalCorrectness ?? report.correctness ?? 0 },
+        { label: "Problem-Solving", value: scoreBreakdown.problemSolving ?? 0 },
+        { label: "Conceptual Understanding", value: scoreBreakdown.conceptualUnderstanding ?? 0 },
+        { label: "Communication", value: scoreBreakdown.communication ?? report.communication ?? 0 },
+      ];
 
-  const skills = [
-    { label: "Confidence", value: confidence },
-    { label: "Communication", value: communication },
-    { label: "Correctness", value: correctness },
-  ];
+  const chartData = questionWiseScore.map((q, idx) => ({
+    name: `Q${idx + 1}`,
+    score: q.score || 0,
+  }));
 
-  let performanceText = "";
-  let shortTagline = "";
-
-  if (finalScore >= 8) {
-    performanceText = "Ready for job opportunities.";
-    shortTagline = "Excellent clarity and structured responses.";
-  } else if (finalScore >= 5) {
-    performanceText = "Needs minor improvement before interviews.";
-    shortTagline = "Good foundation, refine articulation.";
-  } else {
-    performanceText = "Significant improvement required.";
-    shortTagline = "Work on clarity and confidence.";
-  }
-
-  const score = finalScore;
-  const percentage = (score / 10) * 100;
-
+  const percentage = Math.min(100, Math.max(0, (finalScore / 10) * 100));
 
   const downloadPDF = () => {
-  const doc = new jsPDF("p", "mm", "a4");
+    const doc = new jsPDF("p", "mm", "a4");
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 16;
+    const contentWidth = pageWidth - margin * 2;
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 20;
-  const contentWidth = pageWidth - margin * 2;
+    // Forest Green Header Banner
+    doc.setFillColor(15, 61, 30);
+    doc.rect(0, 0, pageWidth, 34, "F");
 
-  let currentY = 25;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.setTextColor(184, 242, 38);
+    doc.text("InterviewIQ — Performance Report", margin, 16);
 
-  // ================= TITLE =================
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.setTextColor(34, 197, 94);
-  doc.text("AI Interview Performance Report", pageWidth / 2, currentY, {
-    align: "center",
-  });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(255, 255, 255);
+    doc.text(
+      `Candidate: ${userData?.name || "Candidate"}  |  Role: ${role}  |  Type: ${mode} (${difficulty})`,
+      margin,
+      25
+    );
 
-  currentY += 5;
+    let y = 44;
 
-  // underline
-  doc.setDrawColor(34, 197, 94);
-  doc.line(margin, currentY + 2, pageWidth - margin, currentY + 2);
+    // Overall Score Box
+    doc.setFillColor(247, 248, 244);
+    doc.setDrawColor(227, 231, 220);
+    doc.roundedRect(margin, y, contentWidth, 22, 3, 3, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.setTextColor(17, 24, 39);
+    doc.text(`Overall Score: ${finalScore}/10`, margin + 8, y + 13);
 
-  currentY += 15;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(90, 101, 94);
+    const dateStr = createdAt ? new Date(createdAt).toLocaleDateString() : new Date().toLocaleDateString();
+    doc.text(`Date: ${dateStr}`, pageWidth - margin - 38, y + 13);
 
-  // ================= FINAL SCORE BOX =================
-  doc.setFillColor(240, 253, 244);
-  doc.roundedRect(margin, currentY, contentWidth, 20, 4, 4, "F");
+    y += 30;
 
-  doc.setFontSize(14);
-  doc.setTextColor(0, 0, 0);
-  doc.text(
-    `Final Score: ${finalScore}/10`,
-    pageWidth / 2,
-    currentY + 12,
-    { align: "center" }
-  );
+    // Skill Breakdown
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(15, 61, 30);
+    doc.text("Skill Breakdown", margin, y);
+    y += 6;
 
-  currentY += 30;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(17, 24, 39);
+    skills.forEach((s) => {
+      doc.text(`${s.label}: ${s.value}/10`, margin + 2, y);
+      y += 6;
+    });
 
-  // ================= SKILLS BOX =================
-  doc.setFillColor(249, 250, 251);
-  doc.roundedRect(margin, currentY, contentWidth, 30, 4, 4, "F");
+    y += 4;
 
-  doc.setFontSize(12);
+    if (summary.overallFeedback) {
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(15, 61, 30);
+      doc.text("AI Summary", margin, y);
+      y += 5;
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(17, 24, 39);
+      const lines = doc.splitTextToSize(summary.overallFeedback, contentWidth);
+      doc.text(lines, margin, y);
+      y += lines.length * 5 + 6;
+    }
 
-  doc.text(`Confidence: ${confidence}`, margin + 10, currentY + 10);
-  doc.text(`Communication: ${communication}`, margin + 10, currentY + 18);
-  doc.text(`Correctness: ${correctness}`, margin + 10, currentY + 26);
+    if (summary.recommendedTopics?.length) {
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(15, 61, 30);
+      doc.text("Recommended Learning Topics", margin, y);
+      y += 5;
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(17, 24, 39);
+      const topicLines = doc.splitTextToSize(summary.recommendedTopics.join(", "), contentWidth);
+      doc.text(topicLines, margin, y);
+      y += topicLines.length * 5 + 6;
+    }
 
-  currentY += 45;
+    autoTable(doc, {
+      startY: y,
+      margin: { left: margin, right: margin },
+      head: [["#", "Question", "Score", "Feedback"]],
+      body: questionWiseScore.map((q, i) => [
+        `${i + 1}`,
+        q.question || "",
+        `${q.score ?? 0}/10`,
+        q.detailedFeedback || q.feedback || "",
+      ]),
+      styles: { fontSize: 8.5, cellPadding: 4, valign: "top" },
+      headStyles: { fillColor: [15, 61, 30], textColor: 255 },
+      alternateRowStyles: { fillColor: [247, 248, 244] },
+      columnStyles: {
+        0: { cellWidth: 10, halign: "center" },
+        1: { cellWidth: 60 },
+        2: { cellWidth: 18, halign: "center" },
+        3: { cellWidth: "auto" },
+      },
+    });
 
-  // ================= ADVICE =================
-  let advice = "";
-
-  if (finalScore >= 8) {
-    advice =
-      "Excellent performance. Maintain confidence and structure. Continue refining clarity and supporting answers with strong real-world examples.";
-  } else if (finalScore >= 5) {
-    advice =
-      "Good foundation shown. Improve clarity and structure. Practice delivering concise, confident answers with stronger supporting examples.";
-  } else {
-    advice =
-      "Significant improvement required. Focus on structured thinking, clarity, and confident delivery. Practice answering aloud regularly.";
-  }
-
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(220);
-  doc.roundedRect(margin, currentY, contentWidth, 35, 4, 4);
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Professional Advice", margin + 10, currentY + 10);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
-
-  const splitAdvice = doc.splitTextToSize(advice, contentWidth - 20);
-  doc.text(splitAdvice, margin + 10, currentY + 20);
-
-  currentY += 50;
-
-  // ================= QUESTION TABLE =================
-  autoTable(doc, {
-  startY: currentY,
-  margin: { left: margin, right: margin },
-  head: [["#", "Question", "Score", "Feedback"]],
-  body: questionWiseScore.map((q, i) => [
-    `${i + 1}`,
-    q.question,
-    `${q.score}/10`,
-    q.feedback,
-  ]),
-  styles: {
-    fontSize: 9,
-    cellPadding: 5,
-    valign: "top",
-  },
-  headStyles: {
-    fillColor: [34, 197, 94],
-    textColor: 255,
-    halign: "center",
-  },
-  columnStyles: {
-    0: { cellWidth: 10, halign: "center" }, // index
-    1: { cellWidth: 55 }, // question
-    2: { cellWidth: 20, halign: "center" }, // score
-    3: { cellWidth: "auto" }, // feedback
-  },
-  alternateRowStyles: {
-    fillColor: [249, 250, 251],
-  },
-});
-
-
-  doc.save("AI_Interview_Report.pdf");
-};
+    doc.save(`InterviewIQ_Report_${role.replace(/\s+/g, "_")}.pdf`);
+  };
 
   return (
-    <div className='min-h-screen bg-linear-to-br from-gray-50 to-green-50 px-4 sm:px-6 lg:px-10 py-8'>
-      <div className='mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4'>
-        <div className='md:mb-10 w-full flex items-start gap-4 flex-wrap'>
-          <button
-            onClick={() => navigate("/history")}
-            className='mt-1 p-3 rounded-full bg-white shadow hover:shadow-md transition'><FaArrowLeft className='text-gray-600' /></button>
-
-          <div>
-            <h1 className='text-3xl font-bold flex-nowrap text-gray-800'>
-              Interview Analytics Dashboard
-            </h1>
-            <p className='text-gray-500 mt-2'>
-              AI-powered performance insights
-            </p>
-
-          </div>
+    <AppShell
+      title="Interview Report"
+      subtitle={`${role}${experience ? ` • ${experience}` : ""} • ${mode} (${difficulty})`}
+      actions={
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => navigate("/history")}>
+            <BsArrowLeft size={13} /> History
+          </Button>
+          <Button size="sm" onClick={downloadPDF}>
+            <BsDownload size={13} /> Export PDF
+          </Button>
         </div>
-
-        <button onClick={downloadPDF} className='bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl shadow-md transition-all duration-300 font-semibold text-sm sm:text-base text-nowrap'>Download PDF</button>
-      </div>
-
-
-      <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8'>
-
-        <div className='space-y-6'>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="bg-white rounded-2xl sm:rounded-3xl shadow-lg p-6 sm:p-8 text-center">
-
-            <h3 className="text-gray-500 mb-4 sm:mb-6 text-sm sm:text-base">
-              Overall Performance
-            </h3>
-            <div className='relative w-20 h-20 sm:w-25 sm:h-25 mx-auto'>
+      }
+    >
+      <div className="grid lg:grid-cols-12 gap-6">
+        {/* Left Summary Column */}
+        <div className="lg:col-span-4 space-y-6">
+          <Card dark className="p-6 text-center">
+            <Badge tone="lime" className="mb-4">
+              Overall Score
+            </Badge>
+            <div className="w-28 h-28 mx-auto tabular-nums">
               <CircularProgressbar
                 value={percentage}
-                text={`${score}/10`}
+                text={`${finalScore}/10`}
                 styles={buildStyles({
                   textSize: "18px",
-                  pathColor: "#10b981",
-                  textColor: "#ef4444",
-                  trailColor: "#e5e7eb",
+                  pathColor: "#B8F226",
+                  textColor: "#FFFFFF",
+                  trailColor: "rgba(255,255,255,0.18)",
                 })}
               />
             </div>
-
-            <p className="text-gray-400 mt-3 text-xs sm:text-sm">
-              Out of 10
+            <p className="text-xs text-white/80 mt-4 leading-relaxed">
+              {summary.overallFeedback ||
+                (finalScore >= 8
+                  ? "Strong performance across concepts and communication."
+                  : finalScore >= 5
+                  ? "Solid foundation. Review the missing concepts to level up."
+                  : "Focus on core fundamentals and structured answers.")}
             </p>
+          </Card>
 
-            <div className="mt-4">
-              <p className="font-semibold text-gray-800 text-sm sm:text-base">
-                {performanceText}
-              </p>
-              <p className="text-gray-500 text-xs sm:text-sm mt-1">
-                {shortTagline}
-              </p>
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className='bg-white rounded-2xl sm:rounded-3xl shadow-lg p-6 sm:p-8'>
-            <h3 className="text-base sm:text-lg font-semibold text-gray-700 mb-6">
-              Skill Evaluation
-            </h3>
-
-            <div className='space-y-5'>
-              {
-                skills.map((s, i) => (
-                  <div key={i}>
-                    <div className='flex justify-between mb-2 text-sm sm:text-base'>
-
-                      <span>{s.label}</span>
-                      <span className='font-semibold text-green-600'>{s.value}</span>
-                    </div>
-
-                    <div className='bg-gray-200 h-2 sm:h-3 rounded-full'>
-                      <div className='bg-green-500 h-full rounded-full'
-                        style={{ width: `${s.value * 10}%` }}
-
-                      ></div>
-
-                    </div>
-
-
+          <Card className="p-6">
+            <h2 className="text-sm font-bold text-[#111827] mb-4">Skill Evaluation</h2>
+            <div className="space-y-4">
+              {skills.map((s) => (
+                <div key={s.label}>
+                  <div className="flex justify-between text-xs font-semibold mb-1.5">
+                    <span className="text-[#111827]">{s.label}</span>
+                    <span className="text-[#0F3D1E] tabular-nums">{s.value}/10</span>
                   </div>
-                ))
-              }
-            </div>
-
-          </motion.div>
-
-
-        </div>
-
-        <div className='lg:col-span-2 space-y-6'>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className='bg-white rounded-2xl sm:rounded-3xl shadow-lg p-5 sm:p-8'>
-            <h3 className="text-base sm:text-lg font-semibold text-gray-700 mb-4 sm:mb-6">
-              Performance Trend
-            </h3>
-
-            <div className='h-64 sm:h-72'>
-
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={questionScoreData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis domain={[0, 10]} />
-                  <Tooltip />
-                  <Area type="monotone"
-                    dataKey="score"
-                    stroke="#22c55e"
-                    fill="#bbf7d0"
-                    strokeWidth={3} />
-
-
-                </AreaChart>
-
-              </ResponsiveContainer>
-
-
-            </div>
-
-
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className='bg-white rounded-2xl sm:rounded-3xl shadow-lg p-5 sm:p-8'>
-            <h3 className="text-base sm:text-lg font-semibold text-gray-700 mb-6">
-              Question Breakdown
-            </h3>
-            <div className='space-y-6'>
-              {questionWiseScore.map((q, i) => (
-                <div key={i} className='bg-gray-50 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-gray-200'>
-
-                  <div className='flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-4'>
-                    <div>
-                      <p className="text-xs text-gray-400">
-                        Question {i + 1}
-                      </p>
-
-                      <p className="font-semibold text-gray-800 text-sm sm:text-base leading-relaxed">
-                        {q.question || "Question not available"}
-                      </p>
-                    </div>
-
-
-                    <div className='bg-green-100 text-green-600 px-3 py-1 rounded-full font-bold text-xs sm:text-sm w-fit'>
-                      {q.score ?? 0}/10
-                    </div>
+                  <div className="h-2 bg-[#F1F3EC] rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#0F3D1E] rounded-full"
+                      style={{ width: `${Math.min(100, s.value * 10)}%` }}
+                    />
                   </div>
-
-                  <div className='bg-green-50 border border-green-200 p-4 rounded-lg'>
-                    <p className='text-xs text-green-600 font-semibold mb-1'>
-                      AI Feedback
-                    </p>
-                    <p className='text-sm text-gray-700 leading-relaxed'>
-
-                      {q.feedback && q.feedback.trim() !== ""
-                        ? q.feedback
-                        : "No feedback available for this question."}
-                    </p>
-                  </div>
-
                 </div>
               ))}
             </div>
+          </Card>
 
-          </motion.div>
+          {(summary.strengths?.length > 0 || summary.weaknesses?.length > 0) && (
+            <Card className="p-6 space-y-4">
+              {summary.strengths?.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#16A34A] mb-2">
+                    Strengths
+                  </h3>
+                  <ul className="text-xs text-[#5A655E] space-y-1 list-disc list-inside">
+                    {summary.strengths.map((item, i) => (
+                      <li key={i}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
+              {summary.weaknesses?.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#D97706] mb-2">
+                    Areas to Improve
+                  </h3>
+                  <ul className="text-xs text-[#5A655E] space-y-1 list-disc list-inside">
+                    {summary.weaknesses.map((item, i) => (
+                      <li key={i}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Card>
+          )}
+        </div>
 
+        {/* Right Charts & Question Breakdown */}
+        <div className="lg:col-span-8 space-y-6">
+          <Card className="p-6">
+            <h2 className="text-base font-bold text-[#111827] mb-1">Question Score Trend</h2>
+            <p className="text-xs text-[#5A655E] mb-4">Score distribution across this round</p>
+            <div className="h-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E3E7DC" />
+                  <XAxis dataKey="name" stroke="#5A655E" fontSize={12} />
+                  <YAxis domain={[0, 10]} stroke="#5A655E" fontSize={12} />
+                  <Tooltip />
+                  <Area
+                    type="monotone"
+                    dataKey="score"
+                    stroke="#0F3D1E"
+                    fill="#B8F226"
+                    fillOpacity={0.35}
+                    strokeWidth={2.5}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
 
+          {summary.recommendedTopics?.length > 0 && (
+            <Card className="p-6">
+              <h2 className="text-sm font-bold text-[#111827] mb-3">
+                Recommended Learning Topics
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {summary.recommendedTopics.map((topic, i) => (
+                  <Badge key={i} tone="neutral">
+                    {topic}
+                  </Badge>
+                ))}
+              </div>
+            </Card>
+          )}
 
+          <Card className="p-6">
+            <h2 className="text-base font-bold text-[#111827] mb-4">
+              Question-by-Question Breakdown
+            </h2>
+            <div className="space-y-4">
+              {questionWiseScore.map((q, i) => (
+                <div
+                  key={i}
+                  className="p-5 rounded-2xl bg-[#F7F8F4] border border-[#E3E7DC] space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-semibold text-[#5A655E]">
+                        Question {i + 1} • {q.difficulty || "medium"}
+                      </span>
+                      <h3 className="text-sm font-bold text-[#111827] mt-0.5">{q.question}</h3>
+                    </div>
+                    <Badge tone={q.score >= 7 ? "success" : q.score >= 4 ? "warning" : "error"}>
+                      {q.score ?? 0}/10
+                    </Badge>
+                  </div>
 
+                  {q.answer && (
+                    <div className="p-3 rounded-xl bg-white border border-[#E3E7DC]">
+                      <p className="text-[11px] font-semibold text-[#5A655E] mb-1">Your Answer</p>
+                      <p className="text-xs text-[#111827] leading-relaxed">{q.answer}</p>
+                    </div>
+                  )}
+
+                  <div className="p-3 rounded-xl bg-[#F1F3EC] border border-[#E3E7DC]">
+                    <p className="text-[11px] font-semibold text-[#0F3D1E] mb-1">AI Feedback</p>
+                    <p className="text-xs text-[#111827] leading-relaxed">
+                      {q.detailedFeedback || q.feedback || "Not evaluated yet."}
+                    </p>
+                  </div>
+
+                  {q.idealAnswer && (
+                    <div className="p-3 rounded-xl bg-white border border-[#E3E7DC]">
+                      <p className="text-[11px] font-semibold text-[#0F3D1E] mb-1">
+                        Ideal Answer
+                      </p>
+                      <p className="text-xs text-[#5A655E] leading-relaxed">{q.idealAnswer}</p>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
         </div>
       </div>
-
-    </div>
-  )
+    </AppShell>
+  );
 }
 
-export default Step3Report
+export default Step3Report;

@@ -1,39 +1,58 @@
-import React, { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
-import axios from "axios"
-import { ServerUrl } from '../App';
-import Step3Report from '../components/Step3Report';
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import AppShell from "../components/AppShell";
+import Step3Report from "../components/Step3Report";
+import { Button, EmptyState, LoadingState } from "../components/ui/Primitives";
+import api, { getApiErrorMessage } from "../utils/api";
+import { useToast } from "../components/ToastProvider";
+
 function InterviewReport() {
-  const {id} = useParams()
-  const [report,setReport] = useState(null);
-   
-  useEffect(()=>{
+  const { id } = useParams();
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  useEffect(() => {
     const fetchReport = async () => {
+      setLoading(true);
+      setError("");
       try {
-        const result = await axios.get(ServerUrl + "/api/interview/report/" + id , {withCredentials:true})
-
-        console.log(result.data)
-        setReport(result.data)
-      } catch (error) {
-        console.log(error)
+        const res = await api.get(`/api/interview/report/${id}`);
+        setReport(res.data);
+      } catch (err) {
+        const msg = getApiErrorMessage(err, "Failed to load interview report");
+        setError(msg);
+        toast.error(msg);
+      } finally {
+        setLoading(false);
       }
-    }
+    };
+    fetchReport();
+  }, [id]);
 
-    fetchReport()
-  },[])
-
-
-    if (!report) {
+  if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-500 text-lg">
-          Loading Report...
-        </p>
-      </div>
+      <AppShell title="Interview Report">
+        <LoadingState message="Loading interview report..." />
+      </AppShell>
     );
   }
 
-  return <Step3Report report={report}/>
+  if (error || !report) {
+    return (
+      <AppShell title="Interview Report">
+        <EmptyState
+          title="Report unavailable"
+          description={error || "We could not find this interview report."}
+          action={<Button onClick={() => navigate("/history")}>Back to History</Button>}
+        />
+      </AppShell>
+    );
+  }
+
+  return <Step3Report report={report} />;
 }
 
-export default InterviewReport
+export default InterviewReport;

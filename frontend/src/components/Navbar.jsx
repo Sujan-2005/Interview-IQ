@@ -1,110 +1,165 @@
-import React from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { motion } from "motion/react"
-import { BsRobot, BsCoin } from "react-icons/bs";
-import { HiOutlineLogout } from "react-icons/hi";
-import { FaUserAstronaut } from "react-icons/fa";
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { ServerUrl } from '../App';
-import { setUserData } from '../redux/userSlice';
-import AuthModel from './AuthModel';
+import React, { useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import { BsCoin, BsList, BsX } from "react-icons/bs";
+import api from "../utils/api";
+import { setUserData } from "../redux/userSlice";
+
 function Navbar() {
-    const {userData} = useSelector((state)=>state.user)
-    const [showCreditPopup,setShowCreditPopup] = useState(false)
-    const [showUserPopup,setShowUserPopup] = useState(false)
-    const navigate = useNavigate()
-    const dispatch = useDispatch()
-    const [showAuth, setShowAuth] = useState(false);
+  const { userData } = useSelector((state) => state.user);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
 
-    const handleLogout = async () => {
-        try {
-            await axios.get(ServerUrl + "/api/auth/logout" , {withCredentials:true})
-            dispatch(setUserData(null))
-            setShowCreditPopup(false)
-            setShowUserPopup(false)
-            navigate("/")
-
-        } catch (error) {
-            console.log(error)
-        }
+  const handleLogout = async () => {
+    try {
+      await api.get("/api/auth/logout");
+    } catch {
+      // ignore
     }
+    localStorage.removeItem("token");
+    dispatch(setUserData(null));
+    navigate("/");
+  };
+
   return (
-    <div className='bg-agentica-surface flex justify-center px-4 pt-6'>
-        <motion.div 
-        initial={{opacity:0 , y:-40}}
-        animate={{opacity:1 , y:0}}
-        transition={{duration: 0.3}}
-        className='w-full max-w-6xl bg-white rounded-[24px] shadow-sm border border-gray-200 px-8 py-4 flex justify-between items-center relative'>
-            <div className='flex items-center gap-3 cursor-pointer'>
-                <div className='bg-agentica-graphite text-white p-2 rounded-lg'>
-                    <BsRobot size={18}/>
+    <header className="sticky top-0 z-40 bg-[#F7F8F4]/90 backdrop-blur-md border-b border-[#E3E7DC]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <button
+          onClick={() => navigate("/")}
+          className="flex items-center gap-2.5 cursor-pointer"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#0F3D1E] text-[#B8F226] flex items-center justify-center font-bold text-sm">
+            IQ
+          </div>
+          <span className="text-base font-bold text-[#111827] tracking-tight">
+            InterviewIQ
+          </span>
+        </button>
 
-                </div>
-                <h1 className='font-semibold hidden md:block text-lg'>InterviewIQ.AI</h1>
+        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5A655E]">
+          <a href="#features" className="hover:text-[#111827] transition">
+            Features
+          </a>
+          <a href="#toolkit" className="hover:text-[#111827] transition">
+            Toolkit
+          </a>
+          <button
+            onClick={() => navigate("/pricing")}
+            className="hover:text-[#111827] transition cursor-pointer"
+          >
+            Pricing
+          </button>
+        </nav>
+
+        <div className="hidden md:flex items-center gap-3">
+          {userData ? (
+            <>
+              <button
+                onClick={() => navigate("/pricing")}
+                className="inline-flex items-center gap-1.5 bg-[#F1F3EC] border border-[#E3E7DC] px-3 py-1.5 rounded-full text-xs font-semibold text-[#111827] tabular-nums cursor-pointer"
+              >
+                <BsCoin className="text-[#0F3D1E]" size={14} />
+                {userData.credits ?? 0} credits
+              </button>
+              <button
+                onClick={() => navigate("/dashboard")}
+                className="bg-[#0F3D1E] hover:bg-[#14532D] text-white px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer"
+              >
+                Dashboard
+              </button>
+              <button
+                onClick={handleLogout}
+                className="text-sm font-medium text-[#5A655E] hover:text-[#111827] px-2 py-1.5 cursor-pointer"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => navigate("/login")}
+                className="text-sm font-medium text-[#111827] hover:text-[#0F3D1E] px-3 py-2 cursor-pointer"
+              >
+                Sign in
+              </button>
+              <button
+                onClick={() => navigate("/register")}
+                className="bg-[#0F3D1E] hover:bg-[#14532D] text-white px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer"
+              >
+                Get Started
+              </button>
+            </>
+          )}
+        </div>
+
+        <button
+          onClick={() => setMobileOpen(!mobileOpen)}
+          className="md:hidden p-2 rounded-xl bg-white border border-[#E3E7DC] text-[#111827]"
+          aria-label="Toggle menu"
+        >
+          {mobileOpen ? <BsX size={18} /> : <BsList size={18} />}
+        </button>
+      </div>
+
+      {mobileOpen && (
+        <div className="md:hidden border-t border-[#E3E7DC] bg-white px-4 py-4 space-y-3">
+          <button
+            onClick={() => {
+              setMobileOpen(false);
+              navigate("/pricing");
+            }}
+            className="block w-full text-left text-sm font-medium text-[#111827] py-1.5"
+          >
+            Pricing
+          </button>
+          {userData ? (
+            <>
+              <button
+                onClick={() => {
+                  setMobileOpen(false);
+                  navigate("/dashboard");
+                }}
+                className="w-full bg-[#0F3D1E] text-white py-2.5 rounded-xl text-sm font-semibold"
+              >
+                Go to Dashboard
+              </button>
+              <button
+                onClick={() => {
+                  setMobileOpen(false);
+                  handleLogout();
+                }}
+                className="w-full text-center text-sm text-[#DC2626] py-1.5"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                onClick={() => {
+                  setMobileOpen(false);
+                  navigate("/login");
+                }}
+                className="border border-[#E3E7DC] bg-[#F1F3EC] text-[#111827] py-2.5 rounded-xl text-sm font-semibold"
+              >
+                Sign in
+              </button>
+              <button
+                onClick={() => {
+                  setMobileOpen(false);
+                  navigate("/register");
+                }}
+                className="bg-[#0F3D1E] text-white py-2.5 rounded-xl text-sm font-semibold"
+              >
+                Get Started
+              </button>
             </div>
-
-            <div className='flex items-center gap-6  relative'>
-                <div className='relative'>
-                    <button onClick={()=>{
-                        if(!userData){
-                            setShowAuth(true)
-                            return;
-                        }
-                        setShowCreditPopup(!showCreditPopup);
-                        setShowUserPopup(false)
-                    }} className='flex items-center gap-2 bg-agentica-pale-purple px-4 py-2 rounded-full text-md text-agentica-graphite hover:bg-[#A88BFF] transition'>
-                        <BsCoin size={20}/>
-                        {userData?.credits || 0}
-                    </button>
-
-                    {showCreditPopup && (
-                        <div className='absolute right-[-50px] mt-3 w-64 bg-white shadow-xl border border-gray-200 rounded-xl p-5 z-50'>
-                            <p className='text-sm text-gray-600 mb-4'>Need more credits to continue interviews?</p>
-                            <button onClick={()=>navigate("/pricing")} className='w-full bg-agentica-primary text-white py-2 rounded-lg text-sm'>Buy more credits</button>
-
-                        </div>
-                    )}
-                </div>
-
-                <div className='relative'>
-                    <button
-                    onClick={()=>{
-                         if(!userData){
-                            setShowAuth(true)
-                            return;
-                        }
-                        setShowUserPopup(!showUserPopup);
-                        setShowCreditPopup(false)
-                    }} className='w-9 h-9 bg-black text-white rounded-full flex items-center justify-center font-semibold'>
-                        {userData ? userData?.name.slice(0,1).toUpperCase() : <FaUserAstronaut size={16}/>}
-                        
-                    </button>
-
-                    {showUserPopup && (
-                        <div className='absolute right-0 mt-3 w-48 bg-white shadow-xl border border-gray-200 rounded-xl p-4 z-50'>
-                            <p className='text-md text-blue-500 font-medium mb-1'>{userData?.name}</p>
-
-                            <button onClick={()=>navigate("/history")} className='w-full text-left text-sm py-2 hover:text-black text-gray-600'>InterView History</button>
-                            <button onClick={handleLogout} 
-                            className='w-full text-left text-sm py-2 flex items-center gap-2 text-red-500'>
-                                <HiOutlineLogout size={16}/>
-                                Logout</button>
-                        </div>
-                    )}
-                </div>
-
-            </div>
-
-
-
-        </motion.div>
-
-        {showAuth && <AuthModel onClose={()=>setShowAuth(false)}/>}
-      
-    </div>
-  )
+          )}
+        </div>
+      )}
+    </header>
+  );
 }
 
-export default Navbar
+export default Navbar;

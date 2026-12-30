@@ -1,226 +1,277 @@
-import React, { useState } from 'react'
-import { FaArrowLeft, FaCheckCircle } from 'react-icons/fa'
-import { useNavigate } from 'react-router-dom'
-import { motion } from "motion/react";
-import axios from 'axios';
-import { ServerUrl } from '../App';
-import { useDispatch } from 'react-redux';
-import { setUserData } from '../redux/userSlice';
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { BsCheckCircleFill } from "react-icons/bs";
+import AppShell from "../components/AppShell";
+import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
+import { Badge, Button, Card } from "../components/ui/Primitives";
+import api, { getApiErrorMessage } from "../utils/api";
+import { setUserData } from "../redux/userSlice";
+import { useToast } from "../components/ToastProvider";
+
+const FALLBACK_PLANS = [
+  {
+    id: "free",
+    name: "Starter Free",
+    amount: 0,
+    credits: 100,
+    description: "Get started with AI mock interviews and core resume checks.",
+    features: [
+      "100 AI Interview Credits",
+      "Resume Parser & Skill Extraction",
+      "Voice & Text Interview Mode",
+      "PDF Performance Report",
+    ],
+  },
+  {
+    id: "pro",
+    name: "Pro Career Pack",
+    amount: 500,
+    credits: 650,
+    badge: "Popular",
+    description: "Best value for intensive job search and multi-round prep.",
+    features: [
+      "650 AI Interview Credits",
+      "Adaptive Difficulty & Coding Rounds",
+      "Priority Multi-Provider AI Engine",
+      "Comprehensive PDF & Topic Insights",
+    ],
+  },
+  {
+    id: "basic",
+    name: "Growth Pack",
+    amount: 100,
+    credits: 150,
+    description: "Ideal for focused weekly interview prep and skill tracking.",
+    features: [
+      "150 AI Interview Credits",
+      "Deep Resume Gap Analysis",
+      "Full Performance Analytics",
+      "Unlimited History Access",
+    ],
+  },
+];
+
 function Pricing() {
-  const navigate = useNavigate()
-  const [selectedPlan, setSelectedPlan] = useState("free");
+  const { userData } = useSelector((state) => state.user);
+  const [plans, setPlans] = useState(FALLBACK_PLANS);
+  const [payments, setPayments] = useState([]);
   const [loadingPlan, setLoadingPlan] = useState(null);
-  const dispatch = useDispatch()
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const toast = useToast();
 
-  const plans = [
-    {
-      id: "free",
-      name: "Free",
-      price: "₹0",
-      credits: 100,
-      description: "Perfect for beginners starting interview preparation.",
-      features: [
-        "100 AI Interview Credits",
-        "Basic Performance Report",
-        "Voice Interview Access",
-        "Limited History Tracking",
-      ],
-      default: true,
-    },
-    {
-      id: "basic",
-      name: "Starter Pack",
-      price: "₹100",
-      credits: 150,
-      description: "Great for focused practice and skill improvement.",
-      features: [
-        "150 AI Interview Credits",
-        "Detailed Feedback",
-        "Performance Analytics",
-        "Full Interview History",
-      ],
-    },
-    {
-      id: "pro",
-      name: "Pro Pack",
-      price: "₹500",
-      credits: 650,
-      description: "Best value for serious job preparation.",
-      features: [
-        "650 AI Interview Credits",
-        "Advanced AI Feedback",
-        "Skill Trend Analysis",
-        "Priority AI Processing",
-      ],
-      badge: "Best Value",
-    },
-  ];
-
-
-
-  const handlePayment = async (plan) => {
-    try {
-      setLoadingPlan(plan.id)
-
-      const amount =  
-      plan.id === "basic" ? 100 :
-      plan.id === "pro" ? 500 : 0;
-
-      const result = await axios.post(ServerUrl + "/api/payment/order" , {
-        planId: plan.id,
-        amount: amount,
-        credits: plan.credits,
-      },{withCredentials:true})
-      
-
-      const options = {
-      key: import.meta.env.VITE_RAZORPAY_KEY_ID,
-      amount: result.data.amount,
-      currency: "INR",
-      name: "InterviewIQ.AI",
-      description: `${plan.name} - ${plan.credits} Credits`,
-      order_id: result.data.id,
-
-      handler:async function (response) {
-        const verifypay = await axios.post(ServerUrl + "/api/payment/verify" ,response , {withCredentials:true})
-        dispatch(setUserData(verifypay.data.user))
-
-          alert("Payment Successful 🎉 Credits Added!");
-          navigate("/")
-
-      },
-      theme:{
-        color: "#10b981",
-      },
-
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await api.get("/api/payment/plans");
+        if (Array.isArray(res.data) && res.data.length) {
+          // Order free, pro, basic for 3-column layout with Popular center card
+          const order = { free: 0, pro: 1, basic: 2 };
+          setPlans([...res.data].sort((a, b) => (order[a.id] ?? 9) - (order[b.id] ?? 9)));
+        }
+      } catch {
+        // use fallback
       }
 
-      const rzp = new window.Razorpay(options)
-      rzp.open()
+      if (userData) {
+        try {
+          const hist = await api.get("/api/payment/history");
+          setPayments(hist.data);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    load();
+  }, [userData]);
 
-      setLoadingPlan(null);
-    } catch (error) {
-     console.log(error)
-     setLoadingPlan(null);
+  const handlePayment = async (plan) => {
+    if (!userData) {
+      navigate("/login", { state: { from: "/pricing" } });
+      return;
     }
-  }
+    if (plan.amount <= 0) {
+      navigate("/dashboard");
+      return;
+    }
+    if (!window.Razorpay) {
+      toast.error("Razorpay checkout script failed to load. Please refresh.");
+      return;
+    }
 
+    setLoadingPlan(plan.id);
+    try {
+      const orderRes = await api.post("/api/payment/order", { planId: plan.id });
 
+      const options = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        amount: orderRes.data.amount,
+        currency: orderRes.data.currency || "INR",
+        name: "InterviewIQ",
+        description: `${plan.name} — ${plan.credits} Credits`,
+        order_id: orderRes.data.id,
+        handler: async function (response) {
+          try {
+            const verifyRes = await api.post("/api/payment/verify", response);
+            if (verifyRes.data?.user) {
+              dispatch(setUserData(verifyRes.data.user));
+            }
+            toast.success("Payment verified! Credits added to your account.");
+            const hist = await api.get("/api/payment/history");
+            setPayments(hist.data);
+          } catch (err) {
+            toast.error(getApiErrorMessage(err, "Payment verification failed"));
+          }
+        },
+        theme: { color: "#0F3D1E" },
+      };
 
-  return (
-    <div className='min-h-screen bg-gradient-to-br from-gray-50 to-emerald-50 py-16 px-6'>
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Could not initiate payment"));
+    } finally {
+      setLoadingPlan(null);
+    }
+  };
 
-      <div className='max-w-6xl mx-auto mb-14 flex items-start gap-4'>
-
-        <button onClick={() => navigate("/")} className='mt-2 p-3 rounded-full bg-white shadow hover:shadow-md transition'>
-          <FaArrowLeft className='text-gray-600' />
-        </button>
-
-        <div className="text-center w-full">
-          <h1 className="text-4xl font-bold text-gray-800">
-            Choose Your Plan
-          </h1>
-          <p className="text-gray-500 mt-3 text-lg">
-            Flexible pricing to match your interview preparation goals.
-          </p>
-        </div>
-      </div>
-
-
-      <div className='grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto'>
-
+  const content = (
+    <div className="space-y-10">
+      <div className="grid md:grid-cols-3 gap-6">
         {plans.map((plan) => {
-          const isSelected = selectedPlan === plan.id
-
+          const isPro = plan.id === "pro";
           return (
-            <motion.div key={plan.id}
-              whileHover={!plan.default && { scale: 1.03 }}
-              onClick={() => !plan.default && setSelectedPlan(plan.id)}
-
-              className={`relative rounded-3xl p-8 transition-all duration-300 border 
-                ${isSelected
-                  ? "border-emerald-600 shadow-2xl bg-white"
-                  : "border-gray-200 bg-white shadow-md"
-                }
-                ${plan.default ? "cursor-default" : "cursor-pointer"}
-              `}
-            >
-
-              {/* Badge */}
-              {plan.badge && (
-                <div className="absolute top-6 right-6 bg-emerald-600 text-white text-xs px-4 py-1 rounded-full shadow">
-                  {plan.badge}
+            <Card key={plan.id} dark={isPro} className="p-7 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-bold">{plan.name}</h2>
+                  {plan.badge && <Badge tone="lime">{plan.badge}</Badge>}
                 </div>
-              )}
 
-              {/* Default Tag */}
-              {plan.default && (
-                <div className="absolute top-6 right-6 bg-gray-200 text-gray-700 text-xs px-3 py-1 rounded-full">
-                  Default
+                <div className="flex items-baseline gap-2 mb-2">
+                  <span className="text-3xl font-extrabold tabular-nums">₹{plan.amount}</span>
+                  <span className={`text-xs ${isPro ? "text-white/70" : "text-[#5A655E]"}`}>
+                    / {plan.credits} Credits
+                  </span>
                 </div>
-              )}
 
-              {/* Plan Name */}
-              <h3 className="text-xl font-semibold text-gray-800">
-                {plan.name}
-              </h3>
-
-              {/* Price */}
-              <div className="mt-4">
-                <span className="text-3xl font-bold text-emerald-600">
-                  {plan.price}
-                </span>
-                <p className="text-gray-500 mt-1">
-                  {plan.credits} Credits
+                <p className={`text-sm mb-6 ${isPro ? "text-white/80" : "text-[#5A655E]"}`}>
+                  {plan.description}
                 </p>
+
+                <ul className="space-y-2.5 mb-8">
+                  {(plan.features || []).map((f) => (
+                    <li key={f} className="flex items-center gap-2.5 text-sm">
+                      <BsCheckCircleFill
+                        size={14}
+                        className={isPro ? "text-[#B8F226]" : "text-[#0F3D1E]"}
+                      />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              {/* Description */}
-              <p className="text-gray-500 mt-4 text-sm leading-relaxed">
-                {plan.description}
-              </p>
-
-              {/* Features */}
-              <div className="mt-6 space-y-3 text-left">
-                {plan.features.map((feature, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <FaCheckCircle className="text-emerald-500 text-sm" />
-                    <span className="text-gray-700 text-sm">
-                      {feature}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {!plan.default &&
-                <button
+              <Button
+                variant={isPro ? "accent" : "primary"}
                 disabled={loadingPlan === plan.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!isSelected) {
-                      setSelectedPlan(plan.id)
-                    } else {
-                      handlePayment(plan)
-                    }
-                  }} className={`w-full mt-8 py-3 rounded-xl font-semibold transition ${isSelected
-                    ? "bg-emerald-600 text-white hover:opacity-90"
-                    : "bg-gray-100 text-gray-700 hover:bg-emerald-50"
-                    }`}>
-                  {loadingPlan === plan.id
-                    ? "Processing..."
-                    : isSelected
-                      ? "Proceed to Pay"
-                      : "Select Plan"}
-
-                </button>
-              }
-            </motion.div>
-          )
+                onClick={() => handlePayment(plan)}
+                className="w-full"
+              >
+                {loadingPlan === plan.id
+                  ? "Processing..."
+                  : plan.amount === 0
+                  ? "Included Free"
+                  : `Buy ${plan.credits} Credits`}
+              </Button>
+            </Card>
+          );
         })}
       </div>
 
+      {userData && (
+        <Card className="p-6">
+          <h3 className="text-base font-bold text-[#111827] mb-4">Transaction History</h3>
+          {payments.length === 0 ? (
+            <p className="text-sm text-[#5A655E]">No credit purchases recorded yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#E3E7DC] text-[#5A655E]">
+                    <th className="py-2.5 pr-4">Date</th>
+                    <th className="py-2.5 pr-4">Plan</th>
+                    <th className="py-2.5 pr-4">Amount</th>
+                    <th className="py-2.5 pr-4">Credits</th>
+                    <th className="py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E3E7DC]">
+                  {payments.map((p) => (
+                    <tr key={p._id}>
+                      <td className="py-3 pr-4 tabular-nums">
+                        {new Date(p.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-3 pr-4 font-semibold capitalize">{p.planId}</td>
+                      <td className="py-3 pr-4 tabular-nums">₹{p.amount}</td>
+                      <td className="py-3 pr-4 tabular-nums">+{p.credits}</td>
+                      <td className="py-3">
+                        <Badge
+                          tone={
+                            p.status === "paid"
+                              ? "success"
+                              : p.status === "failed"
+                              ? "error"
+                              : "warning"
+                          }
+                        >
+                          {p.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
     </div>
-  )
+  );
+
+  if (userData) {
+    return (
+      <AppShell
+        title="Pricing & Credits"
+        subtitle="Manage your credit balance and view transaction history"
+      >
+        {content}
+      </AppShell>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F7F8F4] flex flex-col">
+      <Navbar />
+      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-14">
+        <div className="text-center max-w-2xl mx-auto mb-10">
+          <Badge tone="lime" className="mb-3">
+            Credit Packs
+          </Badge>
+          <h1 className="text-3xl sm:text-4xl font-bold text-[#111827]">
+            Choose your preparation plan
+          </h1>
+          <p className="text-sm sm:text-base text-[#5A655E] mt-2">
+            One-time credit packs with no recurring lock-in.
+          </p>
+        </div>
+        {content}
+      </main>
+      <Footer />
+    </div>
+  );
 }
 
-export default Pricing
+export default Pricing;

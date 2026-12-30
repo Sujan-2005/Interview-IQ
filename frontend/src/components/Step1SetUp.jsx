@@ -1,379 +1,343 @@
-// import React from 'react'
-import { motion } from "motion/react"
+import React, { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import {
-    FaUserTie,
-    FaBriefcase,
-    FaFileUpload,
-    FaMicrophoneAlt,
-    FaChartLine,
-} from "react-icons/fa";
-import { useState } from 'react';
-import axios from "axios"
-import { ServerUrl } from '../App';
-import { useDispatch, useSelector } from 'react-redux';
-import { setUserData } from '../redux/userSlice';
+  BsCheckCircleFill,
+  BsClock,
+  BsFileEarmarkText,
+  BsLightningCharge,
+  BsMic,
+} from "react-icons/bs";
+import AppShell from "./AppShell";
+import { Badge, Button, Card } from "./ui/Primitives";
+import api, { getApiErrorMessage } from "../utils/api";
+import { setUserData } from "../redux/userSlice";
+import { useToast } from "./ToastProvider";
+
 function Step1SetUp({ onStart }) {
-    const {userData}= useSelector((state)=>state.user)
-    const dispatch = useDispatch()
-    const [role, setRole] = useState("");
-    const [experience, setExperience] = useState("");
-    const [mode, setMode] = useState("Technical");
-    const [resumeFile, setResumeFile] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [projects, setProjects] = useState([]);
-    const [skills, setSkills] = useState([]);
-    const [resumeText, setResumeText] = useState("");
-    const [analysisDone, setAnalysisDone] = useState(false);
-    const [analyzing, setAnalyzing] = useState(false);
+  const { userData } = useSelector((state) => state.user);
+  const dispatch = useDispatch();
+  const location = useLocation();
+  const toast = useToast();
 
-const hasEnoughCredits = (userData?.credits ?? 0) >= 0;
+  const [role, setRole] = useState(userData?.targetRole || "");
+  const [experience, setExperience] = useState(userData?.experienceLevel || "");
+  const [mode, setMode] = useState(userData?.preferences?.defaultMode || "Technical");
+  const [difficulty, setDifficulty] = useState(
+    userData?.preferences?.defaultDifficulty || "Intermediate"
+  );
+  const [questionCount, setQuestionCount] = useState(5);
+  const [durationMinutes, setDurationMinutes] = useState(15);
+  const [customTopic, setCustomTopic] = useState("");
 
-    // const handleUploadResume = async () => {
-    //     if (!resumeFile || analyzing) return;
-    //     setAnalyzing(true)
+  const [savedResumes, setSavedResumes] = useState([]);
+  const [selectedResumeId, setSelectedResumeId] = useState(location.state?.resumeId || "");
+  const [loading, setLoading] = useState(false);
 
-    //     const formdata = new FormData()
-    //     formdata.append("resume", resumeFile)
+  useEffect(() => {
+    const fetchResumes = async () => {
+      try {
+        const res = await api.get("/api/interview/resumes");
+        setSavedResumes(res.data);
+        if (location.state?.resumeId) {
+          const match = res.data.find((r) => r._id === location.state.resumeId);
+          if (match) {
+            if (!role && match.extracted?.role) setRole(match.extracted.role);
+            if (!experience && match.extracted?.experience)
+              setExperience(match.extracted.experience);
+          }
+        }
+      } catch {
+        // Optional
+      }
+    };
+    fetchResumes();
+  }, []);
 
-    //     try {
-    //         const result = await axios.post(ServerUrl + "/api/interview/resume", formdata, { withCredentials: true })
-
-    //         console.log(result.data)
-
-    //         setRole(result.data.role || "");
-    //         setExperience(result.data.experience || "");
-    //         setProjects(result.data.projects || []);
-    //         setSkills(result.data.skills || []);
-    //         setResumeText(result.data.resumeText || "");
-    //         setAnalysisDone(true);
-
-    //         setAnalyzing(false);
-
-    //     } catch (error) {
-    //         console.log(error)
-    //         setAnalyzing(false);
-    //     }
-    // }
-    const handleUploadResume = async () => {
-    if (!resumeFile || analyzing) {
-        alert("Please select a resume PDF first");
-        return;
+  const handleResumeChange = (id) => {
+    setSelectedResumeId(id);
+    const match = savedResumes.find((r) => r._id === id);
+    if (match) {
+      if (match.extracted?.role) setRole(match.extracted.role);
+      if (match.extracted?.experience) setExperience(match.extracted.experience);
     }
+  };
 
-    setAnalyzing(true);
-
-    try {
-        const formdata = new FormData();
-
-        // ✅ IMPORTANT: match backend field name
-        formdata.append("file", resumeFile);
-
-        console.log("Uploading file:", resumeFile);
-
-        const result = await axios.post(
-            ServerUrl + "/api/interview/resume",
-            formdata,
-            {
-                withCredentials: true,
-                headers: {
-                    "Content-Type": "multipart/form-data"
-                }
-            }
-        );
-
-        console.log("✅ Resume response:", result.data);
-
-        setRole(result.data.role || "");
-        setExperience(result.data.experience || "");
-        setProjects(result.data.projects || []);
-        setSkills(result.data.skills || []);
-        setResumeText(result.data.resumeText || "");
-        setAnalysisDone(true);
-
-    } catch (error) {
-        console.log("❌ UPLOAD ERROR:", error.response?.data || error.message);
-
-        alert(
-            error.response?.data?.message ||
-            "Resume upload failed. Check backend."
-        );
+  const handleStart = async (e) => {
+    e.preventDefault();
+    if (!role.trim() || !experience.trim()) {
+      toast.warning("Please enter both target role and experience level");
+      return;
     }
-
-    setAnalyzing(false);
-};
-
-//     const handleStart = async () => {
-//         setLoading(true)
-//         try {
-//            const result = await axios.post(ServerUrl + "/api/interview/generate-questions" , {role, experience, mode , resumeText, projects, skills } , {withCredentials:true}) 
-//            console.log(result.data)
-//            if(userData){
-//             dispatch(setUserData({...userData , credits:result.data.creditsLeft}))
-//            }
-//            setLoading(false)
-//            onStart(result.data)
-//         }
-//         //  catch (error) {
-//         //     console.log(error)
-//         //     setLoading(false)
-//         // }
-//         catch (error) {
-//     console.log("FULL ERROR:", error);
-//     console.log("BACKEND ERROR:", error.response?.data); // 🔥 THIS LINE
-//     setLoading(false)
-// }
-//     }
-const handleStart = async () => {
-    if (!role || !experience) {
-        alert("Please fill role and experience");
-        return;
-    }
-
-// Credit check disabled for 0 credits support
-    // if (userData && !hasEnoughCredits) {
-    //     alert("Not enough credits. Minimum 50 credits required to start an interview.");
-    //     return;
-    // }
 
     setLoading(true);
-
     try {
-        const payload = {
-            role: role.trim(),
-            experience: experience.trim(),
-            mode: mode, // ✅ FIXED
-        };
+      const payload = {
+        role: role.trim(),
+        experience: experience.trim(),
+        mode,
+        difficulty,
+        questionCount: Number(questionCount),
+        durationMinutes: Number(durationMinutes),
+      };
+      if (selectedResumeId) payload.resumeId = selectedResumeId;
+      if (mode === "Custom" && customTopic.trim()) payload.customTopic = customTopic.trim();
 
-        if (skills?.length) payload.skills = skills;
-        if (projects?.length) payload.projects = projects;
-        if (resumeText?.trim()) payload.resumeText = resumeText;
-
-        console.log("🚀 Sending Payload:", payload);
-
-        const result = await axios.post(
-            ServerUrl + "/api/interview/generate-questions",
-            payload,
-            { withCredentials: true }
-        );
-
-        console.log("✅ SUCCESS:", result.data);
-
-        if (userData) {
-            dispatch(setUserData({
-                ...userData,
-                credits: result.data.creditsLeft
-            }));
-        }
-
-        onStart(result.data);
-
-    } catch (error) {
-        console.log("❌ ERROR:", error.response?.data);
-        alert(error.response?.data?.message || "Error occurred");
+      const res = await api.post("/api/interview/generate-questions", payload);
+      if (userData && res.data.creditsLeft !== undefined) {
+        dispatch(setUserData({ ...userData, credits: res.data.creditsLeft }));
+      }
+      toast.success("Interview session ready");
+      onStart(res.data);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Failed to start interview"));
+    } finally {
+      setLoading(false);
     }
+  };
 
-    setLoading(false);
-};
-    return (
-        <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6 }}
-            className='min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 px-4'>
+  const assessmentChips =
+    mode === "HR" || mode === "Behavioral"
+      ? ["Communication (30%)", "Behavioral STAR (30%)", "Clarity (20%)", "Delivery (20%)"]
+      : ["Technical Correctness (40%)", "Problem-Solving (25%)", "Conceptual Depth (20%)", "Communication (15%)"];
 
-            <div className='w-full max-w-6xl bg-white rounded-3xl shadow-2xl grid md:grid-cols-2 overflow-hidden'>
+  return (
+    <AppShell
+      title="Interview Setup"
+      subtitle="Configure your role, difficulty, duration, and optional resume context"
+    >
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+        {/* Left Configuration Card */}
+        <Card className="lg:col-span-7 p-6 sm:p-8">
+          <h2 className="text-lg font-bold text-[#111827] mb-1">Session Configuration</h2>
+          <p className="text-xs text-[#5A655E] mb-6">
+            Tailor the AI interviewer to match your upcoming round
+          </p>
 
-                <motion.div
-                    initial={{ x: -80, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    transition={{ duration: 0.7 }}
-                    className='relative bg-gradient-to-br from-green-50 to-green-100 p-12 flex flex-col justify-center'>
+          <form onSubmit={handleStart} className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  Target Role *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  placeholder="e.g. Full-Stack Developer"
+                  className="iq-input text-sm"
+                />
+              </div>
 
-                    <h2 className="text-4xl font-bold text-gray-800 mb-6">
-                        Start Your AI Interview
-                    </h2>
-
-                    <p className="text-gray-600 mb-10">
-                        Practice real interview scenarios powered by AI.
-                        Improve communication, technical skills, and confidence.
-                    </p>
-
-                    <div className='space-y-5'>
-
-                        {
-                            [
-                                {
-                                    icon: <FaUserTie className="text-green-600 text-xl" />,
-                                    text: "Choose Role & Experience",
-                                },
-                                {
-                                    icon: <FaMicrophoneAlt className="text-green-600 text-xl" />,
-                                    text: "Smart Voice Interview",
-                                },
-                                {
-                                    icon: <FaChartLine className="text-green-600 text-xl" />,
-                                    text: "Performance Analytics",
-                                },
-                            ].map((item, index) => (
-                                <motion.div key={index}
-                                    initial={{ y: 30, opacity: 0 }}
-                                    animate={{ y: 0, opacity: 1 }}
-                                    transition={{ delay: 0.3 + index * 0.15 }}
-                                    whileHover={{ scale: 1.03 }}
-                                    className='flex items-center space-x-4 bg-white p-4 rounded-xl shadow-sm cursor-pointer'>
-                                    {item.icon}
-                                    <span className='text-gray-700 font-medium'>{item.text}</span>
-
-                                </motion.div>
-                            ))
-                        }
-                    </div>
-
-
-
-                </motion.div>
-
-
-
-                <motion.div
-                    initial={{ x: 80, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    transition={{ duration: 0.7 }}
-                    className="p-12 bg-white">
-
-                    <h2 className='text-3xl font-bold text-gray-800 mb-8'>
-                        Interview SetUp
-                    </h2>
-
-
-                    <div className='space-y-6'>
-
-                        <div className='relative'>
-                            <FaUserTie className='absolute top-4 left-4 text-gray-400' />
-
-                            <input type='text' placeholder='Enter role'
-                                className='w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition'
-                                onChange={(e) => setRole(e.target.value)} value={role} />
-                        </div>
-
-
-                        <div className='relative'>
-                            <FaBriefcase className='absolute top-4 left-4 text-gray-400' />
-
-                            <input type='text' placeholder='Experience (e.g. 2 years)'
-                                className='w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition'
-                                onChange={(e) => setExperience(e.target.value)} value={experience} />
-
-
-
-                        </div>
-
-                        <select value={mode}
-                            onChange={(e) => setMode(e.target.value)}
-                            className='w-full py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition'>
-
-                            <option value="Technical">Technical Interview</option>
-                            <option value="HR">HR Interview</option>
-
-                        </select>
-
-                        {!analysisDone && (
-                            <motion.div
-                                whileHover={{ scale: 1.02 }}
-                                onClick={() => document.getElementById("resumeUpload").click()}
-                                className='border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-green-500 hover:bg-green-50 transition'>
-
-                                <FaFileUpload className='text-4xl mx-auto text-green-600 mb-3' />
-
-                                <input type="file"
-                                    accept="application/pdf"
-                                    id="resumeUpload"
-                                    className='hidden'
-                                    onChange={(e) => setResumeFile(e.target.files[0])} />
-
-                                <p className='text-gray-600 font-medium'>
-                                    {resumeFile ? resumeFile.name : "Click to upload resume (Optional)"}
-                                </p>
-
-                                {resumeFile && (
-                                    <motion.button
-                                        whileHover={{ scale: 1.02 }}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleUploadResume()
-                                        }}
-
-                                        className='mt-4 bg-gray-900 text-white px-5 py-2 rounded-lg hover:bg-gray-800 transition'>
-                                        {analyzing ? "Analyzing..." : "Analyze Resume"}
-
-
-
-                                    </motion.button>)}
-
-                            </motion.div>
-
-
-                        )}
-
-                        {analysisDone && (
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className='bg-gray-50 border border-gray-200 rounded-xl p-5 space-y-4'>
-                                <h3 className='text-lg font-semibold text-gray-800'>
-                                    Resume Analysis Result</h3>
-
-                                {projects.length > 0 && (
-                                    <div>
-                                        <p className='font-medium text-gray-700 mb-1'>
-                                            Projects:</p>
-
-                                        <ul className='list-disc list-inside text-gray-600 space-y-1'>
-                                            {projects.map((p, i) => (
-                                                <li key={i}>{p}</li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                )}
-
-                                {skills.length > 0 && (
-                                    <div>
-                                        <p className='font-medium text-gray-700 mb-1'>
-                                            Skills:</p>
-
-                                        <div className='flex flex-wrap gap-2'>
-                                            {skills.map((s, i) => (
-                                                <span key={i} className='bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm'>{s}</span>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                            </motion.div>
-                        )}
-
-
-{false && (
-                            <p className='text-sm text-red-600'>
-                                Not enough credits to start. Minimum 50 credits required.
-                            </p>
-                        )}
-
-                        <motion.button
-                            onClick={handleStart}
-disabled={!role || !experience || loading}
-                            whileHover={{ scale: 1.03 }}
-                            whileTap={{ scale: 0.95 }}
-                            className='w-full disabled:bg-gray-600 bg-green-600 hover:bg-green-700 text-white py-3 rounded-full text-lg font-semibold transition duration-300 shadow-md'>
-                            {loading ? "Starting..." : "Start Interview"}
-                        </motion.button>
-                    </div>
-
-                </motion.div>
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  Experience Level *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={experience}
+                  onChange={(e) => setExperience(e.target.value)}
+                  placeholder="e.g. 2 years or Fresher"
+                  className="iq-input text-sm"
+                />
+              </div>
             </div>
 
-        </motion.div>
-    )
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  Interview Type
+                </label>
+                <select
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value)}
+                  className="iq-input text-sm"
+                >
+                  <option value="Technical">Technical</option>
+                  <option value="HR">HR</option>
+                  <option value="Behavioral">Behavioral</option>
+                  <option value="Coding">Coding</option>
+                  <option value="Resume-based">Resume-based</option>
+                  <option value="Custom">Custom Topic</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  Difficulty Level
+                </label>
+                <select
+                  value={difficulty}
+                  onChange={(e) => setDifficulty(e.target.value)}
+                  className="iq-input text-sm"
+                >
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                </select>
+              </div>
+            </div>
+
+            {mode === "Custom" && (
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  Custom Topic Focus
+                </label>
+                <input
+                  type="text"
+                  value={customTopic}
+                  onChange={(e) => setCustomTopic(e.target.value)}
+                  placeholder="e.g. Distributed Caching, GraphQL, React Performance"
+                  className="iq-input text-sm"
+                />
+              </div>
+            )}
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  Number of Questions
+                </label>
+                <select
+                  value={questionCount}
+                  onChange={(e) => setQuestionCount(Number(e.target.value))}
+                  className="iq-input text-sm tabular-nums"
+                >
+                  {[3, 5, 7, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n} Questions
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                  Target Duration
+                </label>
+                <select
+                  value={durationMinutes}
+                  onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                  className="iq-input text-sm tabular-nums"
+                >
+                  {[10, 15, 25, 35, 45].map((m) => (
+                    <option key={m} value={m}>
+                      {m} Minutes
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
+                Resume Context (Optional)
+              </label>
+              <select
+                value={selectedResumeId}
+                onChange={(e) => handleResumeChange(e.target.value)}
+                className="iq-input text-sm"
+              >
+                <option value="">No resume attached</option>
+                {savedResumes.map((r) => (
+                  <option key={r._id} value={r._id}>
+                    {r.fileName} ({r.extracted?.role || "Parsed"})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="pt-4 border-t border-[#E3E7DC]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#5A655E] mb-3">
+                What to expect
+              </h3>
+              <ul className="space-y-2 text-xs text-[#5A655E]">
+                <li className="flex items-center gap-2">
+                  <BsCheckCircleFill className="text-[#0F3D1E] shrink-0" />
+                  Adaptive, non-repetitive questions tailored to your profile
+                </li>
+                <li className="flex items-center gap-2">
+                  <BsMic className="text-[#0F3D1E] shrink-0" />
+                  Voice-to-text transcription with editable text fallback
+                </li>
+                <li className="flex items-center gap-2">
+                  <BsClock className="text-[#0F3D1E] shrink-0" />
+                  Per-question countdown timer with pause &amp; resume
+                </li>
+              </ul>
+            </div>
+
+            <div className="pt-2 lg:hidden">
+              <Button type="submit" disabled={loading} size="lg" className="w-full">
+                {loading ? "Generating Questions..." : "Start Interview"}
+              </Button>
+            </div>
+          </form>
+        </Card>
+
+        {/* Right Preview & Start Column */}
+        <div className="lg:col-span-5 space-y-5">
+          <Card dark className="p-6 sm:p-7">
+            <div className="flex items-center justify-between mb-4">
+              <Badge tone="lime">Ready to Begin</Badge>
+              <span className="text-xs text-white/70 tabular-nums">
+                {questionCount} Qs • {durationMinutes} min
+              </span>
+            </div>
+
+            <h3 className="text-xl font-bold mb-2">
+              {role.trim() || "Your Target Role"}
+            </h3>
+            <p className="text-sm text-white/80 leading-relaxed mb-6">
+              {mode} round at{" "}
+              <span className="text-[#B8F226] font-semibold">{difficulty}</span> difficulty.
+              {selectedResumeId
+                ? " Questions will reference your selected resume and projects."
+                : " Attach a saved resume on the left for project-specific questions."}
+            </p>
+
+            <Button
+              variant="accent"
+              size="lg"
+              disabled={loading}
+              onClick={handleStart}
+              className="w-full"
+            >
+              <BsLightningCharge size={15} />
+              {loading ? "Preparing Session..." : "Start Interview"}
+            </Button>
+          </Card>
+
+          <Card className="p-6">
+            <h3 className="text-sm font-bold text-[#111827] mb-3">
+              What we&apos;ll assess
+            </h3>
+            <div className="flex flex-wrap gap-2 mb-5">
+              {assessmentChips.map((chip) => (
+                <span
+                  key={chip}
+                  className="px-3 py-1.5 rounded-xl bg-[#F1F3EC] border border-[#E3E7DC] text-xs font-semibold text-[#111827]"
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#F7F8F4] border border-[#E3E7DC] flex items-start gap-3">
+              <BsFileEarmarkText className="text-[#0F3D1E] shrink-0 mt-0.5" size={16} />
+              <p className="text-xs text-[#5A655E] leading-relaxed">
+                Tip: Speak clearly and structure technical answers with trade-offs, or use the
+                STAR method for behavioral questions. You can edit any transcript before
+                submitting.
+              </p>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </AppShell>
+  );
 }
 
-export default Step1SetUp
+export default Step1SetUp;

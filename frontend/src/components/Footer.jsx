@@ -1,23 +1,36 @@
-import React from 'react'
-import { BsRobot } from 'react-icons/bs'
+import React from "react";
+import { Link } from "react-router-dom";
 
 function Footer() {
   return (
-    <div className='bg-agentica-surface flex justify-center px-4 pb-10 py-4 pt-10'>
-      <div className='w-full max-w-6xl bg-white rounded-[24px] shadow-sm border border-gray-200 py-8 px-3 text-center'>
-        <div className='flex justify-center items-center gap-3 mb-3'>
-            <div className='bg-agentica-graphite text-white p-2 rounded-lg'><BsRobot size={16}/></div>
-            <h2 className='font-semibold'>InterviewIQ.AI</h2>
+    <footer className="border-t border-[#E3E7DC] bg-[#F7F8F4] py-10 px-4 sm:px-6">
+      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#0F3D1E] text-[#B8F226] flex items-center justify-center font-bold text-xs">
+            IQ
+          </div>
+          <div>
+            <p className="text-sm font-bold text-[#111827]">InterviewIQ</p>
+            <p className="text-xs text-[#5A655E]">
+              AI-powered interview preparation, resume analysis, and structured feedback.
+            </p>
+          </div>
         </div>
-        <p className='text-gray-500 text-sm max-w-xl mx-auto'>
-  AI-powered interview preparation platform designed to improve
-          communication skills, technical depth and professional confidence.
-        </p>
 
-
+        <div className="flex items-center gap-5 text-xs font-medium text-[#5A655E]">
+          <Link to="/pricing" className="hover:text-[#111827]">
+            Pricing
+          </Link>
+          <Link to="/login" className="hover:text-[#111827]">
+            Sign in
+          </Link>
+          <Link to="/register" className="hover:text-[#111827]">
+            Get Started
+          </Link>
+        </div>
       </div>
-    </div>
-  )
+    </footer>
+  );
 }
 
-export default Footer
+export default Footer;
